@@ -1,0 +1,186 @@
+{% extends "base.html" %}
+
+{% block title %}Student Fees - {{ student.student_name }}{% endblock %}
+
+{% block content %}
+<div class="p-6">
+  <!-- Header -->
+  <div class="flex items-center justify-between mb-4">
+    <h1 class="text-2xl font-bold">
+      Fees – {{ student.student_name }} ({{ student.student_id }})
+    </h1>
+    <div class="flex gap-2">
+      <a href="{{ url_for('routes.fee_info') }}" class="btn btn-ghost">Back</a>
+      <button class="btn btn-outline" onclick="window.print()">Print Page</button>
+      <button class="btn btn-primary" onclick="exportHistoryCSV()">Export History CSV</button>
+    </div>
+  </div>
+
+  <!-- Student meta -->
+  <p class="text-sm text-gray-500 mb-6">
+    Batch: {{ student.batch }} • Department: {{ student.department }} • Academic Year:
+    {{ year or record.academic_year }}
+  </p>
+
+  <!-- Year Summary Cards -->
+  <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+    <div class="card bg-base-100 shadow">
+      <div class="card-body">
+        <div class="text-sm opacity-70">Total Fee</div>
+        <div class="text-xl font-semibold">₹ {{ (record.total_fee or 0) | round(2) }}</div>
+      </div>
+    </div>
+    <div class="card bg-base-100 shadow">
+      <div class="card-body">
+        <div class="text-sm opacity-70">Paid</div>
+        <div class="text-xl font-semibold">₹ {{ (record.amount_paid or 0) | round(2) }}</div>
+      </div>
+    </div>
+    <div class="card bg-base-100 shadow">
+      <div class="card-body">
+        <div class="text-sm opacity-70">Due</div>
+        <div class="text-xl font-semibold">
+          ₹ {{ (record.due_amount if record.due_amount > 0 else 0) | round(2) }}
+        </div>
+      </div>
+    </div>
+    <div class="card bg-base-100 shadow">
+      <div class="card-body">
+        <div class="text-sm opacity-70">Overpayment</div>
+        <div class="text-xl font-semibold">₹ {{ (record.overpayment or 0) | round(2) }}</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- One-row Year Table (kept simple to match current DB design) -->
+  <div class="card bg-base-100 shadow mb-6 overflow-x-auto">
+    <div class="card-body">
+      <h2 class="text-lg font-semibold mb-4">Academic Year {{ record.academic_year }}</h2>
+      <table class="table table-zebra w-full">
+        <thead>
+          <tr>
+            <th>Year</th>
+            <th>Total Fee (₹)</th>
+            <th>Paid (₹)</th>
+            <th>Due (₹)</th>
+            <th>Overpayment (₹)</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>{{ record.academic_year }}</td>
+            <td>{{ (record.total_fee or 0) | round(2) }}</td>
+            <td>{{ (record.amount_paid or 0) | round(2) }}</td>
+            <td>{{ (record.due_amount if record.due_amount > 0 else 0) | round(2) }}</td>
+            <td>{{ (record.overpayment or 0) | round(2) }}</td>
+            <td class="whitespace-nowrap">
+              <button
+                class="btn btn-sm btn-primary"
+                onclick="window.location.href='{{ url_for('routes.fee_entry', student_id=student.id, year=record.academic_year) }}'">
+                New Entry
+              </button>
+              <button class="btn btn-sm btn-outline" onclick="toggleHistory()">View History</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Inline Transaction History -->
+  <div id="history-section" class="hidden">
+    <div class="card bg-base-100 shadow">
+      <div class="card-body">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-lg font-semibold">Transaction History (Year {{ record.academic_year }})</h3>
+          <input id="history-filter" type="text" placeholder="Filter..."
+                 class="input input-bordered input-sm w-full max-w-xs"
+                 oninput="filterHistory()" />
+        </div>
+
+        <div class="overflow-x-auto">
+          <table id="history-table" class="table table-compact w-full">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Amount (₹)</th>
+                <th>Method</th>
+                <th>Remarks</th>
+                <th>Receipt</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% if transactions and transactions|length > 0 %}
+                {% for t in transactions %}
+                <tr>
+                  <td>
+                    {% if t.payment_date %}{{ t.payment_date.strftime('%Y-%m-%d') }}{% else %}-{% endif %}
+                  </td>
+                  <td>{{ (t.amount or 0) | round(2) }}</td>
+                  <td>{{ t.payment_method or '-' }}</td>
+                  <td>{{ t.remarks or '-' }}</td>
+                  <td>
+                    <a class="btn btn-xs btn-outline"
+                       href="{{ url_for('routes.download_receipt', transaction_id=t.id) }}">
+                      Print
+                    </a>
+                  </td>
+                </tr>
+                {% endfor %}
+              {% else %}
+                <tr>
+                  <td colspan="5" class="text-center">No transactions recorded yet.</td>
+                </tr>
+              {% endif %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Scripts -->
+<script>
+  function toggleHistory() {
+    const section = document.getElementById('history-section');
+    section.classList.toggle('hidden');
+  }
+
+  function filterHistory() {
+    const term = (document.getElementById('history-filter').value || '').toLowerCase();
+    const rows = document.querySelectorAll('#history-table tbody tr');
+    rows.forEach((row) => {
+      const text = row.innerText.toLowerCase();
+      row.style.display = text.includes(term) ? '' : 'none';
+    });
+  }
+
+  function exportHistoryCSV() {
+    const table = document.getElementById('history-table');
+    if (!table) return;
+
+    const rows = Array.from(table.querySelectorAll('tr'));
+    const csv = rows
+      .map(row =>
+        Array.from(row.querySelectorAll('th,td'))
+          .map(cell => {
+            const t = (cell.innerText || '').replaceAll('"', '""').trim();
+            return `"${t}"`;
+          })
+          .join(',')
+      )
+      .join('\n');
+
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    const y = {{ record.academic_year }};
+    const sid = {{ student.id }};
+    link.href = URL.createObjectURL(blob);
+    link.download = `transactions_student_${sid}_year_${y}.csv`;
+    link.click();
+    URL.revokeObjectURL(link.href);
+  }
+</script>
+{% endblock %}

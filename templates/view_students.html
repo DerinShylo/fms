@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+
+{% block title %}View Students - Fees Management System{% endblock %}
+
+{% block content %}
+<div class="p-6">
+    <h2 class="text-2xl font-bold mb-6">View Students</h2>
+
+    <!-- Filter Section -->
+    <form method="GET" action="{{ url_for('routes.view_students') }}" 
+          class="flex flex-wrap items-end gap-4 mb-6">
+        
+        <!-- Batch Dropdown -->
+        <div class="form-control">
+            <label class="label">
+                <span class="label-text">Batch</span>
+            </label>
+            <select name="batch" class="select select-bordered">
+                <option value="">All</option>
+                {% for b in batches %}
+                <option value="{{ b }}" 
+                    {% if request.args.get('batch') == b|string %}selected{% endif %}>
+                    {{ b }}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <!-- Department Dropdown -->
+        <div class="form-control">
+            <label class="label">
+                <span class="label-text">Department</span>
+            </label>
+            <select name="department" class="select select-bordered">
+                <option value="">All</option>
+                {% for d in departments %}
+                <option value="{{ d }}" 
+                    {% if request.args.get('department') == d %}selected{% endif %}>
+                    {{ d }}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <!-- Residence Type (Future-Proof Filter) -->
+        <div class="form-control">
+            <label class="label">
+                <span class="label-text">Residence</span>
+            </label>
+            <select name="residence_type" class="select select-bordered">
+                <option value="">All</option>
+                <option value="hostel" {% if request.args.get('residence_type') == "hostel" %}selected{% endif %}>Hostel</option>
+                <option value="day_scholar" {% if request.args.get('residence_type') == "day_scholar" %}selected{% endif %}>Day Scholar</option>
+            </select>
+        </div>
+
+        <!-- Search Button -->
+        <button type="submit" class="btn btn-primary">Filter</button>
+    </form>
+
+    <!-- Students Table -->
+    <div class="overflow-x-auto bg-white shadow rounded-lg">
+        <table class="table table-zebra w-full">
+            <thead>
+                <tr>
+                    <th>Student ID</th>
+                    <th>Name</th>
+                    <th>Batch</th>
+                    <th>Department</th>
+                    <th>Residence</th>
+                    <th>Admission Type</th>
+                    <th>Quota</th>
+                    <th>Scholarship</th>
+                    <th class="text-center">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if students %}
+                    {% for s in students %}
+                    <tr>
+                        <td>{{ s.student_id }}</td>
+                        <td>{{ s.student_name }}</td>
+                        <td>{{ s.batch }}</td>
+                        <td>{{ s.department or "N/A" }}</td>
+                        <td>{{ 'Hostel' if s.residence_type == 'hostel' else 'Day Scholar' }}</td>
+                        <td>{{ s.admission_type|capitalize }}</td>
+                        <td>{{ s.quota|capitalize }}</td>
+                        <td>
+                            {% if s.scholarship %}
+                                {{ s.scholarship }}
+                            {% else %}
+                                None
+                            {% endif %}
+                        </td>
+                        <td class="text-center">
+                            <!-- Safer than relying only on double-click -->
+                            <a href="{{ url_for('routes.fee_info', student_id=s.student_id) }}" 
+                               class="btn btn-sm btn-outline">View</a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="9" class="text-center py-4">No students found.</td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
